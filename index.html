@@ -2511,7 +2511,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let st={sheet:0,name:''};
-let energy=0,tilt=0,tv=0,busy=false,sound=true,ac=null,motionOn=false,lastImp=0;
+const MIN_MS=4800;let t0=0,energy=0,tilt=0,tv=0,busy=false,sound=true,ac=null,motionOn=false,lastImp=0;
 
 /* lanterns + sticks */
 {let s='';[[40,34,'#d8202b'],[120,22,'#e8333b'],[200,40,'#d8202b'],[280,22,'#e8333b'],[360,34,'#d8202b']].forEach(([x,y,c],i)=>{
@@ -2546,20 +2546,20 @@ function frame(t){
   cx.globalAlpha=1;
   /* cylinder physics */
   tv+=-tilt*.18;tv*=.78;tilt+=tv;
-  if(!busy){energy=Math.max(0,energy-.25)}
+  if(!busy){energy=Math.max(0,energy-.12)}
   $('tube').setAttribute('transform',`rotate(${tilt.toFixed(2)} 245 420)`);
   $('bar').style.width=Math.min(100,energy)+'%';
   requestAnimationFrame(frame);
 }
 if(reduce){for(const s of stars){cx.globalAlpha=.6;cx.fillStyle='#ffe9b0';cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill()}}
-requestAnimationFrame(reduce?function rf(t){tv+=-tilt*.18;tv*=.78;tilt+=tv;if(!busy)energy=Math.max(0,energy-.25);$('tube').setAttribute('transform',`rotate(${tilt.toFixed(2)} 245 420)`);$('bar').style.width=Math.min(100,energy)+'%';requestAnimationFrame(rf)}:frame);
+requestAnimationFrame(reduce?function rf(t){tv+=-tilt*.18;tv*=.78;tilt+=tv;if(!busy)energy=Math.max(0,energy-.12);$('tube').setAttribute('transform',`rotate(${tilt.toFixed(2)} 245 420)`);$('bar').style.width=Math.min(100,energy)+'%';requestAnimationFrame(rf)}:frame);
 
 /* shaking */
 function impulse(power,dir){
   if(busy||!$('play').offsetParent||!$('sheet').hidden)return;
-  const now=performance.now();if(now-lastImp<70)return;lastImp=now;
+  const now=performance.now();if(now-lastImp<70)return;if(now-lastImp>1200)t0=now;lastImp=now;
   tv+=(dir||(Math.random()<.5?-1:1))*Math.min(power,24)*.55;
-  energy+=Math.min(power,24)*.75;clack();
+  energy=Math.min(energy+Math.min(power,24)*.45,(now-t0)/MIN_MS*100);clack();
   $('stage').classList.add('cheer');clearTimeout(impulse.t);impulse.t=setTimeout(()=>$('stage').classList.remove('cheer'),400);
   $('msg').textContent=energy<35?'เขย่าต่อเลย!':energy<75?'ใกล้แล้ว ไม้เริ่มขยับ!':'อีกนิดเดียว!';
   if(energy>=100)reveal();
@@ -2570,7 +2570,7 @@ $('stage').addEventListener('pointerdown',e=>{px=e.clientX;$('stage').setPointer
 $('stage').addEventListener('pointermove',e=>{if(px===null)return;const dx=e.clientX-px;if(Math.abs(dx)>14){const d=Math.sign(dx);if(d!==lastDir){impulse(14,d);lastDir=d}px=e.clientX}});
 const up=()=>{px=null};$('stage').addEventListener('pointerup',up);$('stage').addEventListener('pointercancel',up);
 /* auto button */
-$('go').addEventListener('click',()=>{if(busy)return;audio();let k=0;const iv=setInterval(()=>{impulse(16,k%2?1:-1);if(++k>12||busy)clearInterval(iv)},110)});
+$('go').addEventListener('click',()=>{if(busy)return;audio();let k=0;const iv=setInterval(()=>{impulse(16,k%2?1:-1);if(++k>60||busy)clearInterval(iv)},110)});
 addEventListener('keydown',e=>{if(e.code==='Space'&&!/^(INPUT|BUTTON|A)$/.test(e.target.tagName)){e.preventDefault();$('go').click()}});
 /* real motion */
 function onMotion(e){motionOn=true;let m=0,dir=0;const a=e.acceleration;
